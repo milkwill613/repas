@@ -1,0 +1,4 @@
+# Brief de travail : ne fait pas partie de l'application
+PROMPT-opus.md
+node_modules/
+*.log
