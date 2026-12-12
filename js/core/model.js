@@ -6,6 +6,24 @@ export const MEAL_TYPES = ['breakfast', 'lunch', 'dinner'];
 export const MEAL_TYPE_LABELS = { breakfast: 'Petit-déjeuner', lunch: 'Midi', dinner: 'Soir' };
 export const SLOT_LABELS_LOWER = { breakfast: 'petit-déjeuner', lunch: 'midi', dinner: 'soir' };
 
+export const SEASONS = ['spring', 'summer', 'autumn', 'winter'];
+export const SEASON_LABELS = { spring: 'Printemps', summer: 'Été', autumn: 'Automne', winter: 'Hiver' };
+
+/** Saison (météorologique) d'une date ISO : printemps mars-mai, été juin-août, etc. */
+export function seasonOf(iso) {
+  const month = Number(iso.slice(5, 7));
+  return SEASONS[Math.floor(((month + 9) % 12) / 3)];
+}
+
+/** Un repas sans saison convient toute l'année. */
+export function isAllYear(meal) {
+  return !meal.seasons?.length || meal.seasons.length === SEASONS.length;
+}
+
+export function inSeason(meal, season) {
+  return isAllYear(meal) || meal.seasons.includes(season);
+}
+
 export function uid() {
   if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
   // Repli pour les contextes sans randomUUID
@@ -75,7 +93,7 @@ export function newIngredient(partial = {}) {
 export function newMeal(partial = {}) {
   return {
     id: uid(), name: '', mealTypes: ['lunch', 'dinner'], servings: 4, ingredients: [],
-    prepMinutes: 30, tags: [], notes: '', recipe: null, active: true, ...partial,
+    prepMinutes: 30, tags: [], seasons: [], notes: '', recipe: null, active: true, ...partial,
   };
 }
 

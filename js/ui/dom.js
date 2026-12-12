@@ -66,7 +66,7 @@ export function confirmDialog(message, { okLabel = 'Confirmer', danger = false, 
     const finish = (value) => { dlg.close(); resolve(value); };
     dlg.append(
       h('p', { class: 'confirm-msg' }, message),
-      details,
+      details || '',
       h('div', { class: 'modal-actions' },
         h('button', { type: 'button', class: 'btn', onClick: () => finish(false) }, 'Annuler'),
         h('button', { type: 'button', class: `btn ${danger ? 'danger' : 'primary'}`, onClick: () => finish(true) }, okLabel)),

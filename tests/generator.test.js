@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateWeek, recentMealIdsFromWeeks, rankCandidates } from '../js/core/generator.js';
 import { mulberry32 } from '../js/core/rng.js';
-import { defaultPrefs, normalizePrefs } from '../js/core/model.js';
+import { defaultPrefs, normalizePrefs, seasonOf } from '../js/core/model.js';
 import { SAMPLE_MEALS } from '../js/core/sample.js';
 import { dayKey } from '../js/core/dates.js';
 
@@ -132,4 +132,28 @@ test('rankCandidates trie les candidats valides en premier', () => {
   assert.ok(ranked.length > 0);
   assert.equal(ranked[0].issues.length, 0);
   assert.ok(!ranked.some((r) => r.meal.id === slot.mealId));
+});
+
+test('saisons : découpage des mois', () => {
+  assert.deepEqual(
+    ['2026-01-10', '2026-03-01', '2026-05-31', '2026-06-01', '2026-09-01', '2026-11-30', '2026-12-01'].map(seasonOf),
+    ['winter', 'spring', 'spring', 'summer', 'autumn', 'autumn', 'winter'],
+  );
+});
+
+test('un repas hors saison n’est pris qu’à défaut, et signalé au remplacement', () => {
+  const meals = [
+    ...Array.from({ length: 14 }, (_, i) => meal(`a${String(i).padStart(2, '0')}`)),
+    meal('ete', { seasons: ['summer'] }), meal('hiver', { seasons: ['winter'] }),
+  ];
+  for (let seed = 0; seed < 30; seed += 1) {
+    const { slots } = run({ meals, seed });
+    assert.ok(!slots.some((s) => s.mealId === 'ete'));
+  }
+  const { slots } = run({ meals: [meal('ete', { seasons: ['summer'] })] });
+  assert.ok(slots.every((s) => s.mealId === 'ete'));
+  const week = { slots: [] };
+  const ranked = rankCandidates({ meals, prefs, week, slot: { date: WEEK, slotType: 'dinner', mealId: null } });
+  assert.ok(ranked.find((r) => r.meal.id === 'ete').issues.includes('hors saison'));
+  assert.deepEqual(ranked.find((r) => r.meal.id === 'hiver').issues, []);
 });

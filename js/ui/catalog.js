@@ -2,7 +2,10 @@
 import { h, openModal, confirmDialog, toast, field, clear } from './dom.js';
 import { ui, rerender } from './context.js';
 import { state, save, remove, findById, sortedByName, replaceState } from '../store.js';
-import { MEAL_TYPES, MEAL_TYPE_LABELS, newMeal, newIngredient, newStore, parseTags, uid } from '../core/model.js';
+import {
+  MEAL_TYPES, MEAL_TYPE_LABELS, SEASONS, SEASON_LABELS, inSeason, isAllYear,
+  newMeal, newIngredient, newStore, parseTags, uid,
+} from '../core/model.js';
 import { UNIT_CODES, UNITS } from '../core/units.js';
 
 const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -26,12 +29,33 @@ function renderMeals(root) {
   root.append(h('button', { type: 'button', class: 'btn primary block', onClick: () => openMealForm(null) }, '+ Nouveau repas'));
   const list = sortedByName(state.meals);
   if (!list.length) root.append(h('p', { class: 'card empty' }, 'Aucun repas. Créez-en un ou chargez les données d’exemple dans Réglages.'));
-  root.append(h('ul', { class: 'list' }, list.map((m) => h('li', {},
+  if (list.length) {
+    const filter = h('select', { onChange: (e) => { ui.mealSeason = e.target.value; rerender(); } },
+      h('option', { value: '' }, 'Toutes les saisons'),
+      SEASONS.map((s) => h('option', { value: s, selected: s === ui.mealSeason }, SEASON_LABELS[s])));
+    root.append(field('Saison', filter));
+  }
+  if (!ui.mealSeason) { root.append(mealList(list)); return; }
+  const groups = [
+    [`De saison : ${SEASON_LABELS[ui.mealSeason].toLowerCase()}`, list.filter((m) => !isAllYear(m) && inSeason(m, ui.mealSeason))],
+    ['Toute l’année', list.filter(isAllYear)],
+  ];
+  for (const [title, meals] of groups) {
+    if (meals.length) root.append(h('h2', { class: 'list-heading' }, `${title} (${meals.length})`), mealList(meals));
+  }
+}
+
+function seasonText(m) {
+  return isAllYear(m) ? 'toute l’année' : SEASONS.filter((s) => m.seasons.includes(s)).map((s) => SEASON_LABELS[s].toLowerCase()).join(', ');
+}
+
+function mealList(meals) {
+  return h('ul', { class: 'list' }, meals.map((m) => h('li', {},
     h('button', { type: 'button', class: `list-item ${m.active ? '' : 'inactive'}`, onClick: () => openMealForm(m) },
       h('span', { class: 'list-title' }, m.name, m.active ? '' : ' (inactif)'),
       h('span', { class: 'muted small' },
-        `${m.mealTypes.map((t) => MEAL_TYPE_LABELS[t]).join(', ')} · ${m.prepMinutes} min · ${m.ingredients.length} ingr.`,
-        m.sample ? ' · exemple' : ''))))));
+        `${m.mealTypes.map((t) => MEAL_TYPE_LABELS[t]).join(', ')} · ${m.prepMinutes} min · ${m.ingredients.length} ingr. · ${seasonText(m)}`,
+        m.sample ? ' · exemple' : '')))));
 }
 
 /**
@@ -52,6 +76,11 @@ export function openMealForm(meal, { prefill = {}, onSaved = null } = {}) {
   const typeBoxes = MEAL_TYPES.map((t) => {
     const cb = h('input', { type: 'checkbox', value: t, checked: draft.mealTypes.includes(t) });
     return { t, cb, el: h('label', { class: 'check' }, cb, ` ${MEAL_TYPE_LABELS[t]}`) };
+  });
+
+  const seasonBoxes = SEASONS.map((s) => {
+    const cb = h('input', { type: 'checkbox', value: s, checked: Boolean(draft.seasons?.includes(s)) });
+    return { s, cb, el: h('label', { class: 'check' }, cb, ` ${SEASON_LABELS[s]}`) };
   });
 
   const rowsBox = h('div', { class: 'ing-rows' });
@@ -90,6 +119,7 @@ export function openMealForm(meal, { prefill = {}, onSaved = null } = {}) {
       servings: Math.max(1, Number(servings.value) || 4),
       prepMinutes: Math.max(0, Number(prep.value) || 0),
       tags: parseTags(tags.value),
+      seasons: seasonBoxes.filter((x) => x.cb.checked).map((x) => x.s),
       notes: notes.value.trim(),
       active: active.checked,
       ingredients: rows.filter((r) => r.ingredientId && r.quantity > 0)
@@ -123,6 +153,7 @@ export function openMealForm(meal, { prefill = {}, onSaved = null } = {}) {
       h('fieldset', {}, h('legend', {}, 'Moments'), typeBoxes.map((x) => x.el)),
       h('div', { class: 'grid2' }, field('Portions de référence', servings), field('Préparation (min)', prep)),
       field('Tags', tags, 'Séparés par des virgules'),
+      h('fieldset', {}, h('legend', {}, 'Saisons (aucune = toute l’année)'), seasonBoxes.map((x) => x.el)),
       h('fieldset', {}, h('legend', {}, 'Ingrédients'), rowsBox,
         h('button', { type: 'button', class: 'btn small', onClick: () => { rows.push({ ingredientId: '', quantity: 1, unit: 'g' }); drawRows(); } }, '+ Ajouter un ingrédient'),
         ingredients.length ? null : h('p', { class: 'muted small' }, 'Créez d’abord des ingrédients (section Ingrédients).')),

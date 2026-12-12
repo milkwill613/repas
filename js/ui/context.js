@@ -5,6 +5,7 @@ export const ui = {
   tab: 'semaine',
   weekStart: mondayOf(todayISO()),
   catalogSection: 'meals',
+  mealSeason: '', // filtre de saison du catalogue ('' = toutes)
   showPantry: false,
 };
 

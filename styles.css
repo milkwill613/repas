@@ -46,6 +46,7 @@ body {
 main { max-width: 720px; margin: 0 auto; padding: 12px; outline: none; }
 
 h2 { font-size: 1.1rem; margin: 0 0 8px; }
+.list-heading { margin: 16px 0 8px; }
 h3 { font-size: 1rem; margin: 8px 0 4px; }
 .muted { color: var(--muted); }
 .small { font-size: .875rem; }

@@ -1,6 +1,6 @@
 // Service worker : cache-first de tous les fichiers de l'app, cache versionné.
 // À chaque déploiement, incrémenter CACHE_VERSION (et APP_VERSION dans js/version.js).
-const CACHE_VERSION = '1.0.0';
+const CACHE_VERSION = '1.1.0';
 const CACHE_NAME = `repas-${CACHE_VERSION}`;
 
 const ASSETS = [

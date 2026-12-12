@@ -13,13 +13,14 @@
 
 import { mulberry32 } from './rng.js';
 import { addDays, dayIndex, dayKey, DAY_LABELS, weekDates } from './dates.js';
-import { MEAL_TYPES, SLOT_LABELS_LOWER, emptySlot } from './model.js';
+import { MEAL_TYPES, SLOT_LABELS_LOWER, emptySlot, inSeason, seasonOf } from './model.js';
 
 // Poids des contraintes souples
 export const WEIGHTS = {
   recent: -6, // repas servi dans les semaines précédentes
   preferredTag: 2, // par tag préféré
   overCap: -12, // dépassement d'un plafond maxPerTag
+  offSeason: -10, // repas hors saison à la date du créneau
   variety: -1.5, // par occurrence d'un tag déjà présent dans la semaine
   jitter: 3, // amplitude du départage aléatoire
 };
@@ -71,8 +72,8 @@ export function weekSlotSkeleton(weekStart, prefs) {
 }
 
 /** Score « souple » d'un repas pour un créneau, sans le départage aléatoire. */
-export function scoreMeal(meal, ctx) {
-  let score = 0;
+export function scoreMeal(meal, ctx, date) {
+  let score = date && !inSeason(meal, seasonOf(date)) ? WEIGHTS.offSeason : 0;
   if (ctx.recent.has(meal.id)) score += WEIGHTS.recent;
   for (const tag of meal.tags || []) {
     if (ctx.preferred.has(tag)) score += WEIGHTS.preferredTag;
@@ -168,7 +169,7 @@ export function generateWeek({ meals, prefs, weekStart, seed, lockedSlots = [], 
     let best = null;
     let bestScore = -Infinity;
     for (const meal of candidates) {
-      const s = scoreMeal(meal, ctx) + rng() * WEIGHTS.jitter;
+      const s = scoreMeal(meal, ctx, slot.date) + rng() * WEIGHTS.jitter;
       if (s > bestScore) { bestScore = s; best = meal; }
     }
 
@@ -224,8 +225,10 @@ export function rankCandidates({ meals, prefs, week, slot, recentMealIds = [] })
       const hard = [];
       if (meal.prepMinutes > avail) hard.push(`trop long (${meal.prepMinutes} > ${avail} min)`);
       if (ctx.used.has(meal.id)) hard.push('déjà dans la semaine');
-      const issues = ctx.recent.has(meal.id) ? [...hard, 'servi récemment'] : hard;
-      const score = scoreMeal(meal, ctx) - hard.length * 20;
+      const issues = [...hard];
+      if (ctx.recent.has(meal.id)) issues.push('servi récemment');
+      if (!inSeason(meal, seasonOf(slot.date))) issues.push('hors saison');
+      const score = scoreMeal(meal, ctx, slot.date) - hard.length * 20;
       return { meal, score, issues };
     })
     .sort((a, b) => b.score - a.score || a.meal.name.localeCompare(b.meal.name, 'fr'));
